@@ -196,3 +196,62 @@ class HandTrackingService(Service):
         pass
 ```
 
+
+### 2.1 Service initialization 
+
+The `init()` function is one of the two mandatory functions in any service. This is where we initialize all the necessary attributes that the service will use during its lifetime. For our hand tracking service, we will prepare placeholders for the hand detection model and the camera feed.
+
+For now, we won’t focus on TensorFlow, but we will set up the structure to initialize it later.
+
+Add the following code to the init() function:
+
+```python
+def init(self):
+    """Initialize the service."""
+    # Setting up initial attributes
+    self._hand_detector = None  # Placeholder for the hand detection model
+    self._camera_feed = None    # Placeholder for the camera feed
+    self._loop_delay = 0.2      # Control the loop speed for the service
+```
+
+This code sets up a basic structure to manage the hand detection logic and camera feed, ensuring the service is prepared to handle them once we add the TensorFlow integration.
+
+
+### 2.2 Service destruction
+
+The `destroy()` function is also mandatory and is used to clean up resources when the service is no longer needed. This ensures everything is properly shut down and no resources are left hanging.
+
+For now, we’ll simply reset the attributes:
+
+```python
+def destroy(self):
+    """Clean up resources before stopping the service."""
+    self._hand_detector = None
+    self._camera_feed = None
+```
+
+By doing this, we ensure that when the service is stopped, any resources (such as the hand detection model and camera feed) are cleaned up.
+
+
+### 2.3 Preparing resources outside the main thread
+
+The `before()` function is optional, but useful when you need to prepare things outside the main thread. Since initializing TensorFlow model can take time, we’ll eventually use this function to ensure it doesn’t slow down the main execution.
+
+For now, we’ll leave it as a placeholder, do not touch it.
+
+
+### 2.4 Main loop
+
+The `loop()` function is where the core of the hand detection logic will go. This is where we’ll process the video stream and detect hand movements in real time. It runs continuously as part of a thread.
+
+For now, we’ll leave it as a placeholder too.
+
+
+### 📝 Summary:
+
+- `init()`: Initializes the necessary attributes and prepares for TensorFlow integration.
+- `destroy()`: Cleans up any resources when the service stops.
+- `before()`: Prepares the hand detection model (in the future, TensorFlow) outside the main thread.
+- `loop()`: The core execution loop, where the hand detection logic will run continuously.
+
+
