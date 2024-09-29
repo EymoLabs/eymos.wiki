@@ -93,7 +93,7 @@ With your virtual environment active, install the two main dependencies for this
 Run this command to install the Python packages:
 
 ```bash
-pip install eymos mediapipe
+pip install eymos mediapipe pynput
 ```
 
 > [!CAUTION]
