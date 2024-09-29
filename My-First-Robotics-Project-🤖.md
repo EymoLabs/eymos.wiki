@@ -4,9 +4,9 @@ Welcome! In this guide, we’ll walk you through setting up your first robotics 
 
 We’re going to create a simple yet exciting project using EymOS. You’ll work with three services:
 
-* Camera Service (preinstalled)
-* WindowService (preinstalled)
-* A custom service, HandTrackingService, which you’ll build.
+- Camera Service (preinstalled)
+- WindowService (preinstalled)
+- A custom service, HandTrackingService, which you’ll build.
 
 ### 🚀 What’s the goal?
 
@@ -28,9 +28,9 @@ hand_tracking/
 
 ### 🛠️ What each file does:
 
-* `services/hand_tracking.py`: The custom `HandTrackingService`, where you’ll implement the hand detection logic using MediaPipe.
-* `main.py`: The entry point for your project, where you’ll initialize and run the services.
-* `config.json`: Configuration settings (e.g., camera parameters, detection thresholds).
+- **`services/hand_tracking.py`:** The custom `HandTrackingService`, where you’ll implement the hand detection logic using MediaPipe.
+- **`main.py`:** The entry point for your project, where you’ll initialize and run the services.
+- **`config.json`:** Configuration settings (e.g., camera parameters, detection thresholds).
 
 Now that the structure is ready, let’s move on to writing the first lines of code!
 
@@ -55,8 +55,8 @@ cd hand_tracking
 
 You can use any IDE you’re comfortable with, but we recommend:
 
-* [VSCode](https://code.visualstudio.com/) for its lightweight, fast setup.
-* [PyCharm](https://www.jetbrains.com/pycharm/) for its advanced Python features.
+- [VSCode](https://code.visualstudio.com/) for its lightweight, fast setup.
+- [PyCharm](https://www.jetbrains.com/pycharm/) for its advanced Python features.
 
 Once you’ve chosen your IDE, open the `hand_tracking` folder.
 
@@ -162,12 +162,12 @@ log("Starting tkinter main loop...")
 window.mainloop()
 ```
 
-📝 What’s happening here?
+#### 📝 What’s happening here?
 
-- `ServiceManager`: Manages the lifecycle of all services, including starting and stopping them.
-- `CameraService`: This EymOS service handles the camera input, capturing real-time video.
-- `WindowService`: This EymOS service displays a black floating window, where the video will be shown.
-- `window.mainloop()`: A `WindowService` method necessary to display the EymOS window.
+- **`ServiceManager`:** Manages the lifecycle of all services, including starting and stopping them.
+- **`CameraService`:** This EymOS service handles the camera input, capturing real-time video.
+- **`WindowService`:** This EymOS service displays a black floating window, where the video will be shown.
+- **`window.mainloop()`:** A `WindowService` method necessary to display the EymOS window.
 
 > [!NOTE]
 > If you have a camera with an LED indicator, it should turn on when the camera service is running.
@@ -424,9 +424,81 @@ class HandTrackingService(Service):
 
 ### 📝 Summary:
 
-- `init()`: Initializes the necessary attributes and prepares for TensorFlow integration.
-- `destroy()`: Cleans up any resources when the service stops.
-- `before()`: Prepares the hand detection model (in the future, TensorFlow) outside the main thread.
-- `loop()`: The core execution loop, where the hand detection logic will run continuously.
+- **`init()`:** Declares variables and sets default configurations.
+- **`destroy()`:** Cleans up resources and resets variables.
+- **`before()`:** Initializes the MediaPipe hand detector outside the main thread.
+- **`loop()`:** Processes each frame to detect and display hand landmarks.
 
 
+# 🔗 Integrating the Hand Tracking Service
+
+Now that we’ve created our `HandTrackingService`, it’s time to integrate it into our main application and see it in action. In this section, we’ll add the custom service to the EymOS service manager and run the application.
+
+
+## 1. Import the Hand Tracking Service
+
+In your `main.py` file, import the `HandTrackingService` at the top:
+
+```python
+from time import sleep
+from eymos import ServiceManager, log
+from eymos.services import CameraService, WindowService
+from services.hand_tracking import HandTrackingService      # HandTrackingService import here
+```
+
+
+## 2. Add the Hand Tracking Service to the Service Manager
+
+Update your `main()` function to include the `HandTrackingService`:
+
+```python
+# Initialize the service manager
+manager = ServiceManager()
+
+# Add the services to the manager
+camera = manager.add("camera", CameraService)
+window = manager.add("window", WindowService)
+hand_tracking = manager.add("hand_tracking", HandTrackingService)     # HandTrackingService added here
+
+# Start the services
+manager.start()
+
+# Start the window main loop
+log("Starting tkinter main loop...")
+window.mainloop()
+```
+
+
+# 📣 Run the Application
+
+Make sure your virtual environment is activated, and run the application from your project directory:
+
+```bash
+python main.py
+```
+
+You should see a window displaying the camera feed with hand landmarks drawn over detected hands in real time.
+
+> [!INFO]
+> If you encounter any issues, double-check that all dependencies are installed and that your camera is properly connected.
+
+
+### 📋 Is something unexpected?
+
+- **No Camera Feed:** Ensure that your webcam is connected and not being used by another application.
+- **Import Errors:** Verify that all libraries (eymos, mediapipe, opencv-python) are installed in your virtual environment.
+- **Tkinter Issues:** If the window doesn’t display, revisit the Tkinter installation steps for your operating system.
+
+
+# 🎉 Congratulations
+
+You’ve successfully integrated your custom `HandTrackingService` into an EymOS application. Here’s what you’ve accomplished:
+
+- **Set Up the Project Environment:** Created a virtual environment and installed necessary libraries.
+- **Built a Custom Service:** Developed a `HandTrackingService` with EymOS, OpenCV, and MediaPipe.
+- **Managed Services with EymOS:** Learned how to add and manage services using the `ServiceManager`.
+- **Real-Time Hand Detection:** Implemented a system that detects and visualizes hand movements in real time.
+
+Feel free to experiment with the code, adjust parameters, or add new features!
+
+Thank you for following this guide! We hope it was helpful and that you enjoyed building your first robotics project with EymOS. Happy coding! 🤖🚀
