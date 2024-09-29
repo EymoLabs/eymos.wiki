@@ -482,7 +482,7 @@ python main.py
 
 You should see a window displaying the camera feed with hand landmarks drawn over detected hands in real time.
 
-> [!INFO]
+> [!NOTE]
 > If you encounter any issues, double-check that all dependencies are installed and that your camera is properly connected.
 
 
