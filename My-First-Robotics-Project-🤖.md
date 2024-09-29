@@ -96,6 +96,9 @@ Run this command to install the Python packages:
 pip install eymos mediapipe
 ```
 
+> [!CAUTION]
+> **Note for Windows Users:** On Windows, pynput may require manual installation. If you encounter issues, please install it using the following command: `python -m pip install pynput`
+
 > [!WARNING]
 > Installing MediaPipe may take some time due to its size and the necessary dependencies. Please be patient as it downloads and installs the required packages.
 
