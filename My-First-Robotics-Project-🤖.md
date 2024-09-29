@@ -10,7 +10,7 @@ We’re going to create a simple yet exciting project using EymOS. You’ll work
 
 ### 🚀 What’s the goal?
 
-We’ll use TensorFlow to track the position of your hand in real-time from a live camera feed, and display the results in a window using WindowService.
+We’ll use **MediaPipe** to track the position of your hand in real-time from a live camera feed, and display the results in a window using **WindowService**.
 
 By the end, you’ll have a fully functional system combining computer vision and robotics—capable of real-time hand detection and visualization!
 
@@ -28,7 +28,7 @@ hand_tracking/
 
 ### 🛠️ What each file does:
 
-* `services/hand_tracking.py`: The custom `HandTrackingService`, where you’ll implement the hand detection logic using TensorFlow.
+* `services/hand_tracking.py`: The custom `HandTrackingService`, where you’ll implement the hand detection logic using MediaPipe.
 * `main.py`: The entry point for your project, where you’ll initialize and run the services.
 * `config.json`: Configuration settings (e.g., camera parameters, detection thresholds).
 
@@ -86,16 +86,43 @@ source venv/bin/activate
 With your virtual environment active, install the two main dependencies for this project:
 
 * **EymOS:** The middleware we’ll be using to manage services.
-* **TensorFlow:** For real-time hand detection using machine learning.
+* **MediaPipe:** For real-time hand detection using machine learning.
+* **OpenCV:** For image processing and handling video streams.
+* **Tkinter:** Required by the WindowService in EymOS to display the video.
 
-Run this command to install both:
+Run this command to install the Python packages:
 
 ```bash
-pip install eymos tensorflow
+pip install eymos mediapipe
 ```
 
 > [!WARNING]
-> Installing TensorFlow may take some time due to its size and the necessary dependencies. Please be patient as it downloads and installs the required packages.
+> Installing MediaPipe may take some time due to its size and the necessary dependencies. Please be patient as it downloads and installs the required packages.
+
+### Installing Tkinter
+
+Tkinter is a standard GUI library for Python. Depending on your operating system, you may need to install it separately.
+
+#### On Windows:
+Tkinter comes bundled with the standard Python installer for Windows. If you encounter issues, make sure you have installed Python from [python.org](https://www.python.org/downloads/windows/).
+
+#### On MacOS:
+Tkinter comes bundled with the standard Python installer for MacOS too. If you encounter issues, you can install it using the following commands with [brew](https://brew.sh/).
+
+```bash
+brew install tcl-tk
+brew install python
+```
+
+#### On Ubuntu/Debian:
+```bash
+sudo apt-get update
+sudo apt-get install python3-tk
+```
+
+> [!NOTE]
+> If you have trouble installing [Tkinter](https://docs.python.org/3/library/tkinter.html), refer to the official Python documentation for detailed instructions based on your operating system.
+
 
 Now that the environment is set up, you’re ready to start coding!
 
@@ -111,8 +138,7 @@ Now that the environment is ready, we’ll start by creating the core file that 
 In your project folder, create a file called `main.py`. Open the file and import the required dependencies adding this code:
 
 ```python
-from time import sleep
-from eymos import ServiceManager
+from eymos import ServiceManager, log
 from eymos.services import CameraService, WindowService
 ```
 
@@ -121,39 +147,30 @@ Next, we will create the main function where the services will be initialized, s
 Add the following code to your main.py file:
 
 ```python
-def main():
-    # Initialize the service manager
-    manager = ServiceManager()
+# Initialize the service manager
+manager = ServiceManager()
 
-    # Add the services to the manager
-    camera = manager.add("camera", CameraService)
-    window = manager.add("window", WindowService)
+# Add the services to the manager
+camera = manager.add("camera", CameraService)
+window = manager.add("window", WindowService)
 
-    # Start the services
-    manager.start()
+# Start the services
+manager.start()
 
-    # Wait 10 seconds before stopping the services
-    seconds = 10
-    while seconds > 0:
-        log(f"Time left: {seconds}")
-        sleep(1)
-        seconds -= 1
-
-    # Stop the services
-    manager.stop()
-
-if __name__ == "__main__":
-    main()
+# Start the window main loop
+log("Starting tkinter main loop...")
+window.mainloop()
 ```
 
 📝 What’s happening here?
 
 - `ServiceManager`: Manages the lifecycle of all services, including starting and stopping them.
-- `CameraService`: This service handles the camera input, capturing real-time video.
-- `log(<message>)`: Prints messages to the console to track the countdown.
+- `CameraService`: This EymOS service handles the camera input, capturing real-time video.
+- `WindowService`: This EymOS service displays a black floating window, where the video will be shown.
+- `window.mainloop()`: A `WindowService` method necessary to display the EymOS window.
 
 > [!NOTE]
-> If you have a camera with an LED indicator, it should turn on for the 10 seconds the service is running.
+> If you have a camera with an LED indicator, it should turn on when the camera service is running.
 
 Now that we’ve set up the foundation, in the next section we’ll dive into creating our custom service.
 
@@ -161,21 +178,27 @@ Now that we’ve set up the foundation, in the next section we’ll dive into cr
 
 # 🧠 Creating the Hand Tracking Service
 
-Now, let’s create our custom service, which will eventually handle the hand tracking logic. For now, we’ll focus on setting up the structure of the service, which includes four key functions: `init()`, `destroy()`, `before()`, and `loop()`.
+Now, let’s create our custom service, which will handle the hand tracking logic. We will focus on building the service step by step, explaining each part of the code. The final goal is to have a fully functional HandTrackingService that integrates with EymOS.
 
 
 ## 1. Create the service file
 
-In the `services/` folder, create a new file named `hand_tracking.py`, and import the `Service` dependency from **EymOS** adding this code:
+In the `services/` folder, create a new file named `hand_tracking.py`. At the top of this file, import the necessary dependencies:
 
 ```python
+import cv2
+import mediapipe as mp
 from eymos import Service
 ```
+
+- **cv2:** OpenCV library for image processing.
+- **mediapipe:** Library for hand detection.
+- **Service:** Base class from EymOS that we’ll extend.
 
 
 ## 2. Setting up the Class Structure
 
-Open `hand_tracking.py` and start by defining the basic structure of the service:
+Define the basic structure of the HandTrackingService class by inheriting from Service:
 
 ```python
 class HandTrackingService(Service):
@@ -196,55 +219,207 @@ class HandTrackingService(Service):
         pass
 ```
 
+We have four key methods:
+
+- `init()`: Initialize service attributes.
+- `destroy()`: Clean up resources.
+- `before()`: Prepare heavy tasks outside the main thread.
+- `loop()`: Contains the main logic that runs repeatedly.
+
+
 
 ### 2.1 Service initialization 
 
-The `init()` function is one of the two mandatory functions in any service. This is where we initialize all the necessary attributes that the service will use during its lifetime. For our hand tracking service, we will prepare placeholders for the hand detection model and the camera feed.
+In the init() method, we’ll declare all the necessary attributes and configuration parameters that the service will use during its lifetime.
 
-For now, we won’t focus on TensorFlow, but we will set up the structure to initialize it later.
 
 Add the following code to the init() function:
 
 ```python
 def init(self):
     """Initialize the service."""
-    # Setting up initial attributes
-    self._hand_detector = None  # Placeholder for the hand detection model
-    self._camera_feed = None    # Placeholder for the camera feed
-    self._loop_delay = 0.2      # Control the loop speed for the service
+    # Placeholder for the hand detection model
+    self.__hand_detector = None
+    
+    # Configuration parameters with default values
+    self.__model_complexity = self._config.get('model_complexity', 0)  # Simplified model for real-time
+    self.__min_detection_confidence = self._config.get('min_detection_confidence', 0.5)  # Detection threshold
+    self.__min_tracking_confidence = self._config.get('min_tracking_confidence', 0.5)  # Tracking threshold
+    
+    # Set the loop delay
+    self._loop_delay = 0.04  # Delay between each loop iteration (40 ms)
 ```
 
-This code sets up a basic structure to manage the hand detection logic and camera feed, ensuring the service is prepared to handle them once we add the TensorFlow integration.
+#### Explanation:
+
+- **`self.__hand_detector`:** Will hold the MediaPipe Hands model instance.
+- **`self._loop_delay`:** Controls how often the `loop()` method is called.
+- **Configuration parameters**: We use `self._config.get()` to retrieve values from the service configuration, providing default values if not set.
 
 
 ### 2.2 Service destruction
 
-The `destroy()` function is also mandatory and is used to clean up resources when the service is no longer needed. This ensures everything is properly shut down and no resources are left hanging.
+In the `destroy()` method, we’ll clean up resources and reset attributes when the service stops.
 
-For now, we’ll simply reset the attributes:
+Add the following code to the `destroy()` function:
 
 ```python
 def destroy(self):
     """Clean up resources before stopping the service."""
-    self._hand_detector = None
-    self._camera_feed = None
+    if self.__hand_detector:
+        self.__hand_detector.close()  # Release MediaPipe resources
+    self.__hand_detector = None
+    self.__model_complexity = None
+    self.__min_detection_confidence = None
+    self.__min_tracking_confidence = None
 ```
 
-By doing this, we ensure that when the service is stopped, any resources (such as the hand detection model and camera feed) are cleaned up.
+#### Explanation:
+
+- **`self.__hand_detector.close()`:** Properly closes the MediaPipe Hands instance.
+- **Resetting attributes:** Ensures that all resources are released and garbage collected.
 
 
 ### 2.3 Preparing resources outside the main thread
 
-The `before()` function is optional, but useful when you need to prepare things outside the main thread. Since initializing TensorFlow model can take time, we’ll eventually use this function to ensure it doesn’t slow down the main execution.
+The `before()` method is ideal for initializing heavy resources. We’ll initialize the MediaPipe Hands model here.
 
-For now, we’ll leave it as a placeholder, do not touch it.
+Add the following code to the `before()` function:
+
+```python
+def before(self):
+    """Prepare anything that needs to be initialized outside the main thread."""
+    self.__hand_detector = mp.solutions.hands.Hands(
+        model_complexity=self.__model_complexity,
+        min_detection_confidence=self.__min_detection_confidence,
+        min_tracking_confidence=self.__min_tracking_confidence
+    )
+```
+
+#### Explanation:
+
+- **`mp.solutions.hands.Hands()`:** Initializes the hand detection model with the specified parameters.
 
 
 ### 2.4 Main loop
 
-The `loop()` function is where the core of the hand detection logic will go. This is where we’ll process the video stream and detect hand movements in real time. It runs continuously as part of a thread.
+In the `loop()` method, we’ll implement the hand detection logic that runs continuously.
 
-For now, we’ll leave it as a placeholder too.
+Add the following code to the `loop()` function:
+
+```python
+def loop(self):
+    """Main loop where the hand detection logic will run."""
+    # Get the CameraService from the service manager
+    camera_service = self._services.get('camera')
+    if camera_service is None:
+        return
+
+    # Get the latest frame from CameraService
+    frame = camera_service.get_frame()
+    if frame is None:
+        return
+
+    # Convert the frame from BGR to RGB as required by MediaPipe
+    image_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+    # Process the frame to detect hands
+    results = self.__hand_detector.process(image_rgb)
+
+    # If hands are detected, draw landmarks on the frame
+    if results.multi_hand_landmarks:
+        for hand_landmarks in results.multi_hand_landmarks:
+            mp.solutions.drawing_utils.draw_landmarks(
+                frame, hand_landmarks, mp.solutions.hands.HAND_CONNECTIONS
+            )
+
+    # Display the processed frame in WindowService
+    window_service = self._services.get('window')
+    if window_service:
+        window_service.draw(frame)
+```
+
+#### Explanation:
+
+- **Accessing CameraService:** Retrieves a frame from the camera.
+- **Frame Processing:**
+    - Converts the frame to RGB format.
+    - Processes the frame with MediaPipe to detect hands.
+- **Drawing Landmarks:** Overlays hand landmarks on the original frame.
+- **Displaying the Frame:** Uses `WindowService` to display the processed frame.
+
+
+### 2.5 Complete Code
+
+Your `hand_tracking.py` should now look like this:
+
+```python
+import cv2
+import mediapipe as mp
+from eymos import Service
+
+
+class HandTrackingService(Service):
+    def init(self):
+        """Initialize the service."""
+        # Placeholder for the hand detection model
+        self.__hand_detector = None
+
+        # Set the loop delay
+        self._loop_delay = 0.04  # Delay between each loop iteration (40 ms)
+    
+        # Configuration parameters with default values
+        self.__model_complexity = self._config.get('model_complexity', 0)  # Simplified model for real-time
+        self.__min_detection_confidence = self._config.get('min_detection_confidence', 0.5)  # Detection threshold
+        self.__min_tracking_confidence = self._config.get('min_tracking_confidence', 0.5)  # Tracking threshold
+
+    def destroy(self):
+        """Clean up resources before stopping the service."""
+        if self.__hand_detector:
+            self.__hand_detector.close()  # Release MediaPipe resources
+        self.__hand_detector = None
+        self.__model_complexity = None
+        self.__min_detection_confidence = None
+        self.__min_tracking_confidence = None
+
+    def before(self):
+        """Prepare anything that needs to be initialized outside the main thread."""
+        self.__hand_detector = mp.solutions.hands.Hands(
+            model_complexity=self.__model_complexity,
+            min_detection_confidence=self.__min_detection_confidence,
+            min_tracking_confidence=self.__min_tracking_confidence
+        )
+
+    def loop(self):
+        """Main loop where the hand detection logic will run."""
+        # Get the CameraService from the service manager
+        camera_service = self._services.get('camera')
+        if camera_service is None:
+            return
+
+        # Get the latest frame from CameraService
+        frame = camera_service.get_frame()
+        if frame is None:
+            return
+
+        # Convert the frame from BGR to RGB as required by MediaPipe
+        image_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+        # Process the frame to detect hands
+        results = self.__hand_detector.process(image_rgb)
+
+        # If hands are detected, draw landmarks on the frame
+        if results.multi_hand_landmarks:
+            for hand_landmarks in results.multi_hand_landmarks:
+                mp.solutions.drawing_utils.draw_landmarks(
+                    frame, hand_landmarks, mp.solutions.hands.HAND_CONNECTIONS
+                )
+
+        # Display the processed frame in WindowService
+        window_service = self._services.get('window')
+        if window_service:
+            window_service.draw(frame)
+```
 
 
 ### 📝 Summary:
